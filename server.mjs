@@ -1,5 +1,6 @@
-// Native Node server for the hosted V41 game. The game and rooms share an origin.
+// Native Node server for the hosted V42 game. The game and rooms share an origin.
 import http from 'node:http';
+import { withWatermark } from './page-credit.mjs';
 import { readFile } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import { pathToFileURL } from 'node:url';
@@ -9,7 +10,8 @@ const BODY_LIMIT = 4096;
 const ROOM_ROUTE = /^\/api\/rooms\/([a-z0-9]{6})\/(join|sync|ready|start|rescue|reset|leave)$/i;
 
 async function readAsset(name, type) {
-  const bytes = await readFile(new URL(name, import.meta.url));
+  const raw = await readFile(new URL(name, import.meta.url));
+  const bytes = name === 'index.html' ? Buffer.from(withWatermark(raw.toString('utf8'))) : raw;
   const tag = '"' + createHash('sha256').update(bytes).digest('base64url') + '"';
   return { bytes, type, tag };
 }
@@ -60,9 +62,10 @@ function checkOrigin(req, serviceOrigin) {
 }
 
 export async function createServer({ now = Date.now, externalURL = process.env.RENDER_EXTERNAL_URL } = {}) {
-  const [page, lanKit] = await Promise.all([
+  const [page, lanKit, watermark] = await Promise.all([
     readAsset('index.html', 'text/html; charset=utf-8'),
-    readAsset('horizon-coast-lan.zip', 'application/zip')
+    readAsset('horizon-coast-lan.zip', 'application/zip'),
+    readAsset('watermark.js', 'text/javascript; charset=utf-8')
   ]);
   const serviceOrigin = externalURL ? new URL(externalURL).origin : null;
   const rooms = new Map();
@@ -109,9 +112,10 @@ export async function createServer({ now = Date.now, externalURL = process.env.R
       const path = new URL(req.url, 'http://localhost').pathname;
       if (req.method === 'GET' || req.method === 'HEAD') {
         if (path === '/' || path === '/index.html') return sendAsset(req, res, page);
-        if (path === '/horizon-coast-lan.zip') return sendAsset(req, res, lanKit, 'Horizon-Coast-LAN-V41.zip');
+        if (path === '/watermark.js') return sendAsset(req, res, watermark);
+        if (path === '/horizon-coast-lan.zip') return sendAsset(req, res, lanKit, 'Horizon-Coast-LAN-V42.zip');
         if (path === '/healthz') return json(res, 200, { status: 'ok' });
-        if (path === '/api/info') return json(res, 200, { version: 41, hosted: true, lan: false, maxPlayers: MAX_PLAYERS, urls: [] });
+        if (path === '/api/info') return json(res, 200, { version: 42, hosted: true, lan: false, maxPlayers: MAX_PLAYERS, urls: [] });
         if (path === '/favicon.ico') { res.writeHead(204); return res.end(); }
       }
       const match = ROOM_ROUTE.exec(path);
@@ -147,7 +151,7 @@ if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) 
   const port = Number(process.env.PORT || 8080);
   if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error('PORT must be an integer from 1 to 65535.');
   const server = await createServer();
-  server.listen(port, '0.0.0.0', () => console.log('Horizon Coast V41 listening on 0.0.0.0:' + port));
+  server.listen(port, '0.0.0.0', () => console.log('Horizon Coast V42 listening on 0.0.0.0:' + port));
   const stop = () => server.close();
   process.once('SIGTERM', stop);
   process.once('SIGINT', stop);
