@@ -34,13 +34,13 @@ test('the health route, playable invitation page and LAN download ship together'
   assert.equal(health.status, 200);
   assert.deepEqual(await health.json(), { status: 'ok' });
   const info = await fetch(app.url + '/api/info');
-  assert.deepEqual(await info.json(), { version: 41, hosted: true, lan: false, urls: [], maxPlayers: 8 });
+  assert.deepEqual(await info.json(), { version: 42, hosted: true, lan: false, urls: [], maxPlayers: 8 });
 
   const response = await fetch(app.url + '/?room=ABCDEF');
   assert.equal(response.status, 200);
   assert.match(response.headers.get('content-type'), /text\/html/);
   const html = await response.text();
-  assert.match(html, /<title>Horizon Coast V41\b/);
+  assert.match(html, /<title>Horizon Coast V42\b/);
   assert.match(html, /id="lanMenuBtn"/);
   const scripts = [...html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)];
   assert.ok(scripts.length > 0);
@@ -53,7 +53,7 @@ test('the health route, playable invitation page and LAN download ship together'
   assert.ok(downloadPath, 'The lobby should link to the LAN kit.');
   const kit = await fetch(new URL(downloadPath, response.url));
   assert.equal(kit.headers.get('content-type'), 'application/zip');
-  assert.equal(kit.headers.get('content-disposition'), 'attachment; filename="Horizon-Coast-LAN-V41.zip"');
+  assert.equal(kit.headers.get('content-disposition'), 'attachment; filename="Horizon-Coast-LAN-V42.zip"');
   assert.deepEqual(Buffer.from(await kit.arrayBuffer()), await readFile(new URL('../horizon-coast-lan.zip', import.meta.url)));
   assert.equal((await fetch(app.url + '/room.mjs')).status, 404);
 });
@@ -247,4 +247,16 @@ test('two room markers remain distinct while custom paint and wheel choices surv
   assert.equal(legacy.snapshot.players.find(p=>p.id===legacy.playerId).appearance,undefined);
   const minimal=await app.post(path+'join',{name:'Ещё один',appearance:{roofColor:42,wheelStyle:'missing',paint:'red'}});
   assert.equal(minimal.snapshot.players.find(p=>p.id===minimal.playerId).appearance,undefined);
+});
+// A replacement game can keep the separately maintained author credit.
+test('the independent credit is attached once and the script is served', async t => {
+  const {withWatermark}=await import('../page-credit.mjs');
+  const page=withWatermark('<html><head><title>Replacement</title></head><body></body></html>');
+  assert.match(page, /<script defer src="watermark\.js"><\/script>/);
+  assert.equal(withWatermark(page),page);
+  const app=await serve(t);
+  const js=await fetch(app.url+'/watermark.js');
+  assert.equal(js.status,200);
+  assert.match(js.headers.get('content-type'),/javascript/);
+  assert.match(await js.text(),/Made by Mark Pridachin/);
 });
