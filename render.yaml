@@ -1,0 +1,9 @@
+services:
+  - type: web
+    name: horizon-coast
+    runtime: node
+    region: frankfurt
+    plan: free
+    buildCommand: npm ci --offline && npm test
+    startCommand: node server.mjs
+    healthCheckPath: /healthz
